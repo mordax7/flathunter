@@ -2,14 +2,17 @@
 # Enable verbose mode (print DEBUG log messages)
 # verbose: true
 
-# Should the bot endlessly looop through the URLs?
-# Between each loop it waits for <sleeping_time> seconds.
-# Note that Ebay will (temporarily) block your IP if you
-# poll too often - don't lower this below 600 seconds if you
-# are crawling Ebay.
+# Should the bot loop through the URLs endlessly?
+# Between each loop it waits for <sleeping_time> seconds plus
+# a random delay of up to ten percent to circumvent bot detection
+# systems. To have flathunter wait exactly <sleeping_time> seconds,
+# set random_jitter to False. Note that Ebay will (temporarily)
+# block your IP if you poll too often - don't lower <sleeping_time>
+# below 600 seconds if you are crawling Ebay.
 loop:
     active: yes
     sleeping_time: 600
+    random_jitter: True
 
 # Location of the Database to store already seen offerings
 # Defaults to the current directory
@@ -17,7 +20,7 @@ loop:
 
 # List the URLs containing your filter properties below.
 # Currently supported services: www.immobilienscout24.de,
-# www.immowelt.de, www.wg-gesucht.de, and www.ebay-kleinanzeigen.de.
+# www.immowelt.de, www.wg-gesucht.de, www.kleinanzeigen.de and vrm-immo.de.
 # List the URLs in the following format:
 # urls:
 # 	- https://www.immobilienscout24.de/Suche/...
@@ -44,50 +47,45 @@ urls:
 #   max_price_per_square: 1000
 filters:
 
-# There are often city districts in the address which
-# Google Maps does not like. Use this blacklist to remove
-# districts from the search.
-blacklist:
-  - Innenstadt
-
 # If an expose includes an address, the bot is capable of
 # displaying the distance and time to travel (duration) to
 # some configured other addresses, for specific kinds of
 # travel.
-#  
+#
 # Available kinds of travel ('gm_id') can be found in the
 # Google Maps API documentation, but basically there are:
-# 	- "bicycling"
+#	- "bicycling"
 #	- "transit" (public transport)
 #	- "driving"
-#   - "walking"
-# 
+# - "walking"
+#
 # The example configuration below includes a place for
 # "John", located at the main train station of munich.
 # Two kinds of travel (bicycle and transit) are requested,
 # each with a different label. Furthermore a place for
 # "Jane" is included, located at the given destination and
 # with the same kinds of travel.
-durations:
-    - name: John
-      destination: Hauptbahnhof, München
-      modes: 
-          - gm_id: transit
-            title: "Öff."
-          - gm_id: bicycling
-            title: "Rad"
-    - name: Jane
-      destination: Karlsplatz, München
-      modes: 
-          - gm_id: transit
-            title: "Öff."
-          - gm_id: driving
-            title: "Auto"
+# durations:
+#   - name: John
+#     destination: Hauptbahnhof, München
+#     modes:
+#       - gm_id: transit
+#         title: "Öff."
+#       - gm_id: bicycling
+#         title: "Rad"
+#   - name: Jane
+#     destination: Karlsplatz, München
+#     modes:
+#       - gm_id: transit
+#         title: "Öff."
+#       - gm_id: driving
+#         title: "Auto"
 
-# Multiline message (yes, the | is supposed to be there), 
-# to format the message received from the Telegram bot. 
-# 
+# Multiline string (yes, the | is supposed to be there),
+# to format the message received from Telegram or Apprise.
+#
 # Available placeholders:
+#   - {crawler}: The name of the crawler
 # 	- {title}: The title of the expose
 #	- {rooms}: Number of rooms
 #	- {price}: Price for the flat
@@ -102,55 +100,64 @@ message: |
 
     {url}
 
-# Calculating durations requires access to the Google Maps API. 
+# (Multiline) string to format the title for the message received from Apprise.
+#
+# For available placeholders see above
+title: "{crawler}: {title}"
+
+# Calculating durations requires access to the Google Maps API.
 # Below you can configure the URL to access the API, with placeholders.
-# The URL should most probably just kept like that. 
+# The URL should most probably just kept like that.
 # To use the Google Maps API, an API key is required. You can obtain one
 # without costs from the Google App Console (just google for it).
 # Additionally, to enable the API calls in the code, set the 'enable' key to True
-google_maps_api:
-    key: YOUR_API_KEY
-    url: https://maps.googleapis.com/maps/api/distancematrix/json?origins={origin}&destinations={dest}&mode={mode}&sensor=true&key={key}&arrival_time={arrival}
-    enable: False
+#
+# google_maps_api:
+#   key: YOUR_API_KEY
+#   url: https://maps.googleapis.com/maps/api/distancematrix/json?origins={origin}&destinations={dest}&mode={mode}&sensor=true&key={key}&arrival_time={arrival}
+#   enable: False
 
-# If you are planning to scrape immoscout24.de, the bot will need 
-# to circumvent the sites captcha protection by using a captcha 
-# solving service. Register at either imagetypers or 2captcha 
-# (the former is prefered), desposit some funds, uncomment the 
-# corresponding lines below and replace your API key/token.
-# you will also have to install a Chrome Web Driver and write below 
-# the executable path, the driver_arguments can be left as is.
+# If you are planning to scrape immoscout24.de, the bot will need
+# to circumvent the sites captcha protection by using a captcha
+# solving service. Register at either imagetypers, 2captcha or
+# capmonster (as at December 2024, Capmonster is prefered), desposit
+# some funds, uncomment the corresponding lines below and replace your
+# API key/token. Use driver_arguments to provide options for Chrome WebDriver.
 # captcha:
-#       imagetypers:
+#       imagetyperz:
 #             token: alskdjaskldjfklj
 #       2captcha:
 #             api_key: alskdjaskldjfklj
-#       driver_path: YOUR_CHROME_DRIVER_PATH
+#       capmonster:
+#             api_key: alskdjaskldjfklj
 #       driver_arguments:
 #         - "--headless"
+captcha:
 
-# You can select whether to be notified by telegram or via a mattermost
-# webhook. For all notifiers selected here a configuration must be provided
-# below.
+# You can select whether to be notified by telegram, apprise or by mattermost
+# or Slack webhooks. For all notifiers selected here a configuration must be
+# provided below.
 # notifiers:
 #   - telegram
+#   - apprise
 #   - mattermost
+#   - slack
 notifiers:
-    - telegram
-    - mattermost
 
-# Sending messages using Telegram requires a Telegram Bot configured. 
+# Sending messages using Telegram requires a Telegram Bot configured.
 # Telegram.org offers a good documentation about how to create a bot.
 # Once you read it, will make sense. Still: bot_token should hold the
 # access token of your bot and receiver_ids should list the client ids
 # of receivers. Note that those receivers are required to already have
-# started a conversation with your bot. 
+# started a conversation with your bot.
 #
 # telegram:
 #   bot_token: 160165XXXXXXX....
+#   notify_with_images: true
 #   receiver_ids:
 #       - 12345....
 #       - 67890....
+telegram:
 
 # Sending messages via mattermost requires a webhook url provided by a
 # mattermost server. You can find a description how to set up a webhook with
@@ -158,6 +165,31 @@ notifiers:
 # https://docs.mattermost.com/developer/webhooks-incoming.html
 # mattermost:
 #   webhook_url: https://mattermost.example.com/signup_user_complete/?id=abcdef12356
+mattermost:
+
+# Sending messages using Apprise requires an Apprise url.
+# Apprise allows to send notifications to a wide variety of services.
+# You can find a description how to set up an Apprise url with the official
+# documentation: https://github.com/caronc/apprise
+# Signal notifications are documented here https://github.com/caronc/apprise/wiki/Notify_signal
+# When using the apprise-api (https://github.com/caronc/apprise-api) service,
+# set the limit to 6 images or increase the attachment limit in your apprise-api instance.
+#
+# apprise:
+#   - gotifys://...
+#   - mailto://..
+#   - signal://localhost:9922/{FromPhoneNo}
+# apprise_notify_with_images: true
+# apprise_image_limit: 6
+apprise:
+
+# Sending messages to a Slack channel requires a webhook url. You can find
+# a guide on how to set up a Slack webhook in the official documentation:
+# https://api.slack.com/messaging/webhooks
+#
+# slack:
+#   webhook_url: https://hooks.slack.com/services/T00000000/B00000000/XXXXXX...
+slack:
 
 # If you are running the web interface, you can configure Login with Telegram support
 # Follow the instructions here to register your domain with the Telegram bot:
@@ -178,3 +210,10 @@ notifiers:
 # For websites like idealista.it, there are anti-crawler measures that can be
 # circumvented using proxies.
 # use_proxy_list: True
+
+# If you are having bot detection issues with immobilienscout24,
+# you can set the cookie that you get from your logged in account
+# Go to the immobilienscout24.de website, log in, and then in the developer tools
+# (F12) go to the "Network" tab, then "Cookies" and copy the value of the
+# "reese84" cookie.
+immoscout_cookie: ""

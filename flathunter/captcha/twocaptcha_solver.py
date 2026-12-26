@@ -1,28 +1,31 @@
+"""Captcha solver for 2Captcha Captcha Solving Service (https://2captcha.com)"""
 import json
-import logging
 from typing import Dict
-from time import sleep as sleep
-
+from time import sleep
 import backoff
 import requests
 
+from flathunter.logging import logger
 from flathunter.captcha.captcha_solver import (
     CaptchaSolver,
+    CaptchaBalanceEmpty,
     CaptchaUnsolvableError,
     GeetestResponse,
+    AwsAwfResponse,
     RecaptchaResponse,
 )
 
-logger = logging.getLogger('flathunt')
-
 class TwoCaptchaSolver(CaptchaSolver):
-    def solve_geetest(self, gt: str, challenge: str, page_url: str) -> GeetestResponse:
+    """Implementation of Captcha solver for 2Captcha"""
+
+    def solve_geetest(self, geetest: str, challenge: str, page_url: str) -> GeetestResponse:
+        """Solves GeeTest Captcha"""
         logger.info("Trying to solve geetest.")
         params = {
             "key": self.api_key,
             "method": "geetest",
             "api_server": "api.geetest.com",
-            "gt": gt,
+            "gt": geetest,
             "challenge": challenge,
             "pageurl": page_url
         }
@@ -44,12 +47,24 @@ class TwoCaptchaSolver(CaptchaSolver):
         captcha_id = self.__submit_2captcha_request(params)
         return RecaptchaResponse(self.__retrieve_2captcha_result(captcha_id))
 
+    # pylint: disable=too-many-arguments,too-many-positional-arguments
+    def solve_awswaf(
+        self,
+        sitekey: str,
+        iv: str,
+        context: str,
+        challenge_script: str,
+        captcha_script: str,
+        page_url: str
+    ) -> AwsAwfResponse:
+        """Should be implemented at some point"""
+        raise NotImplementedError("AWS WAF captchas not supported for 2Captcha")
 
     @backoff.on_exception(**CaptchaSolver.backoff_options)
     def __submit_2captcha_request(self, params: Dict[str, str]) -> str:
-        submit_url = f"http://2captcha.com/in.php"
-        submit_response = requests.post(submit_url, params=params)
-        logger.debug("Got response from 2captcha/in: %s", submit_response.text)
+        submit_url = "http://2captcha.com/in.php"
+        submit_response = requests.post(submit_url, params=params, timeout=30)
+        logger.info("Got response from 2captcha/in: %s", submit_response.text)
 
         if not submit_response.text.startswith("OK"):
             raise requests.HTTPError(response=submit_response)
@@ -59,14 +74,15 @@ class TwoCaptchaSolver(CaptchaSolver):
 
     @backoff.on_exception(**CaptchaSolver.backoff_options)
     def __retrieve_2captcha_result(self, captcha_id: str):
-        retrieve_url = f"http://2captcha.com/res.php"
+        retrieve_url = "http://2captcha.com/res.php"
         params = {
             "key": self.api_key,
             "action": "get",
             "id": captcha_id,
+            "json": 0,
         }
         while True:
-            retrieve_response = requests.get(retrieve_url, params=params)
+            retrieve_response = requests.get(retrieve_url, params=params, timeout=30)
             logger.debug("Got response from 2captcha/res: %s", retrieve_response.text)
 
             if "CAPCHA_NOT_READY" in retrieve_response.text:
@@ -77,7 +93,12 @@ class TwoCaptchaSolver(CaptchaSolver):
             if "ERROR_CAPTCHA_UNSOLVABLE" in retrieve_response.text:
                 logger.info("The captcha was unsolvable.")
                 raise CaptchaUnsolvableError()
-            elif not retrieve_response.text.startswith("OK"):
+
+            if "ERROR_ZERO_BALANCE" in retrieve_response.text:
+                logger.info("2captcha account out of credit - buy more captchas.")
+                raise CaptchaBalanceEmpty()
+
+            if not retrieve_response.text.startswith("OK"):
                 raise requests.HTTPError(response=retrieve_response)
 
             return retrieve_response.text.split("|", 1)[1]

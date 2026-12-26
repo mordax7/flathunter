@@ -1,12 +1,25 @@
-FROM joyzoursky/python-chromedriver:3.8
+FROM python:3.11
 
-COPY . /app
-WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE 1
+ENV PYTHONUNBUFFERED 1
+ARG PIP_NO_CACHE_DIR=1
 
-RUN export PATH=$PATH:/usr/lib/chromium-browser/
+# Install Chromium
+RUN apt-get -y update
+RUN apt-get install -y chromium
 
-RUN pip install --no-cache-dir -r requirements.txt
+# Upgrade pip, install pipenv
+RUN pip install --upgrade pip
+RUN pip install pipenv
 
-VOLUME /config
+WORKDIR /usr/src/app
 
-CMD [ "python3", "-u", "flathunt.py", "-c", "/config/config.yaml" ]
+# Copy files that list dependencies
+COPY Pipfile.lock Pipfile ./
+
+# Generate requirements.txt and install dependencies from there
+RUN pipenv requirements > requirements.txt
+RUN pip install -r requirements.txt
+
+# Copy all other files, including source files
+COPY . .

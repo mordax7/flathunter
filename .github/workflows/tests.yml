@@ -1,33 +1,47 @@
 name: Tests
 
+#############################
+# Start the job on all push #
+#############################
 on:
   push:
     branches:
-    - master
+      - 'main'
   pull_request:
 
 jobs:
   tests:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    environment: test
 
     strategy:
       matrix:
-        python-version: [3.6, 3.7, 3.8, 3.9]
+        python-version: ["3.10", "3.11"]
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v3
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2
+        uses: actions/setup-python@v4
         with:
           python-version: ${{ matrix.python-version }}
-
+      - uses: browser-actions/setup-chrome@latest
+        with:
+          chrome-version: stable
       - name: Install dependencies
         run: |
+          pip install --upgrade pip
           pip install pipenv
-          pipenv install
+          python --version; pip --version; pipenv --version
+          pipenv requirements > requirements.txt
+          pip install -r requirements.txt
       - name: Run tests
         run: coverage run
+        env:
+          FLATHUNTER_HEADLESS_BROWSER: true
+          FLATHUNTER_CAPMONSTER_KEY: ${{ secrets.CAPMONSTER_API_KEY }}
+          WDM_LOCAL: 1
+          CHROMIUM_BIN: /opt/hostedtoolcache/chromium/stable/x64/chrome
       - name: Run codecov
         if: ${{ success() }}
-        run: codecov
+        uses: codecov/codecov-action@v3
